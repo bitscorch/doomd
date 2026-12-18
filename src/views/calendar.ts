@@ -90,6 +90,13 @@ export class CalendarView extends BasesView {
 	private plugin: DoomdPlugin;
 	private containerEl: HTMLElement;
 	private calendar: Calendar | null = null;
+	/**
+	 * Obsidian's pane container uses `contain: strict`, which makes `position: fixed`
+	 * relative to the pane instead of the window. FullCalendar draws the dragged copy
+	 * as fixed, so it would land offset by the pane's position. It is hosted under
+	 * <body> instead, with the calendar's classes so it keeps the same styling.
+	 */
+	private mirrorHost: HTMLElement | null = null;
 
 	/** Set of "YYYY-MM-DD:sourceFilePath" for materialized instances, used for dedup */
 	private materializedDates = new Set<string>();
@@ -102,6 +109,13 @@ export class CalendarView extends BasesView {
 
 	onload() {
 		this.render();
+	}
+
+	onunload() {
+		this.calendar?.destroy();
+		this.calendar = null;
+		this.mirrorHost?.remove();
+		this.mirrorHost = null;
 	}
 
 	onDataUpdated() {
@@ -122,8 +136,13 @@ export class CalendarView extends BasesView {
 
 		const calendarEl = this.containerEl.createDiv({ cls: "doomd-calendar-container" });
 
+		this.mirrorHost?.remove();
+		this.mirrorHost = this.containerEl.ownerDocument.body.createDiv({ cls: "doomd-calendar doomd-mirror-host" });
+		const mirrorParent = this.mirrorHost.createDiv({ cls: "fc" });
+
 		this.calendar = new Calendar(calendarEl, {
 			plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin, rrulePlugin],
+			fixedMirrorParent: mirrorParent,
 			initialView: "dayGridMonth",
 			headerToolbar: {
 				left: "prev,next today",

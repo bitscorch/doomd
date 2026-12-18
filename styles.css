@@ -307,6 +307,15 @@
 	padding: 12px;
 }
 
+/* Holds the calendar's drag mirror under <body>; takes no space of its own */
+.doomd-calendar.doomd-mirror-host {
+	position: absolute;
+	width: 0;
+	height: 0;
+	padding: 0;
+	overflow: visible;
+}
+
 .doomd-calendar-container {
 	min-height: 400px;
 }
