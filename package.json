@@ -25,6 +25,7 @@
 		"@playwright/test": "^1.58.2",
 		"@types/node": "^16.11.6",
 		"esbuild": "0.25.5",
+		"obsidian": "1.13.1",
 		"eslint-plugin-obsidianmd": "0.1.9",
 		"globals": "14.0.0",
 		"jiti": "2.6.1",
@@ -43,7 +44,6 @@
 		"@fullcalendar/rrule": "^6.1.20",
 		"@fullcalendar/timegrid": "^6.1.20",
 		"chrono-node": "^2.9.0",
-		"obsidian": "latest",
 		"rrule": "^2.8.1"
 	}
 }
