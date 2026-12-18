@@ -20,6 +20,7 @@ export const DEFAULT_TASK_DEFAULTS: TaskDefaults = {
 export interface DoomdSettings {
 	tasksFolder: string;
 	projectsFolder: string;
+	statusLogPath: string;
 	afterCreateAction: AfterCreateAction;
 	taskDefaults: TaskDefaults;
 }
@@ -27,6 +28,7 @@ export interface DoomdSettings {
 export const DEFAULT_SETTINGS: DoomdSettings = {
 	tasksFolder: "task",
 	projectsFolder: "proj",
+	statusLogPath: ".doomd/status-log.jsonl",
 	afterCreateAction: "save",
 	taskDefaults: { ...DEFAULT_TASK_DEFAULTS },
 };
@@ -65,6 +67,19 @@ export class DoomdSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.projectsFolder)
 					.onChange(async (value) => {
 						this.plugin.settings.projectsFolder = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Status log file")
+			.setDesc("Append-only history of task status changes (JSONL). Changes take effect after reloading the plugin.")
+			.addText((text) =>
+				text
+					.setPlaceholder(".doomd/status-log.jsonl")
+					.setValue(this.plugin.settings.statusLogPath)
+					.onChange(async (value) => {
+						this.plugin.settings.statusLogPath = value;
 						await this.plugin.saveSettings();
 					})
 			);
