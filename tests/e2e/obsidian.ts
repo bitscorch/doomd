@@ -162,13 +162,26 @@ export async function launchObsidian(): Promise<ObsidianApp> {
 	return { browser, process: obsidianProcess, page };
 }
 
+/** Kill the process and wait for it to exit, so the next launch does not hit the single-instance lock */
+export async function killAndWait(proc: ChildProcess, timeoutMs = 10000): Promise<void> {
+	if (proc.exitCode !== null || proc.signalCode !== null) return;
+	await new Promise<void>((resolve) => {
+		const timer = setTimeout(resolve, timeoutMs);
+		proc.once("exit", () => {
+			clearTimeout(timer);
+			resolve();
+		});
+		proc.kill();
+	});
+}
+
 export async function closeObsidian(app: ObsidianApp | undefined): Promise<void> {
 	if (!app) return;
 	if (app.browser) {
 		await app.browser.close().catch(() => {});
 	}
 	if (app.process) {
-		app.process.kill();
+		await killAndWait(app.process);
 	}
 	// Clean up task files
 	const taskDir = path.join(E2E_VAULT_DIR, "task");
@@ -238,10 +251,13 @@ async function waitForCdp(port: number, proc: ChildProcess, timeoutMs: number): 
 			}
 		}, 500);
 
-		proc.on("exit", () => {
+		let output = "";
+		proc.stdout?.on("data", (d: Buffer) => (output += d.toString()));
+		proc.stderr?.on("data", (d: Buffer) => (output += d.toString()));
+		proc.on("exit", (code, signal) => {
 			clearTimeout(timeout);
 			clearInterval(poll);
-			reject(new Error("Obsidian exited before CDP was ready"));
+			reject(new Error(`Obsidian exited before CDP was ready (code ${code}, signal ${signal})\n${output.slice(-1500)}`));
 		});
 	});
 }

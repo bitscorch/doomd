@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { launchObsidian, ObsidianApp } from "./obsidian";
+import { launchObsidian, killAndWait, ObsidianApp } from "./obsidian";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -40,7 +40,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
 	app?.browser && (await app.browser.close().catch(() => {}));
-	app?.process?.kill();
+	if (app?.process) await killAndWait(app.process);
 	for (const f of fs.readdirSync(TASK_DIR)) fs.unlinkSync(path.join(TASK_DIR, f));
 });
 
@@ -114,8 +114,7 @@ test("catches edits made while Obsidian was closed", async () => {
 	await waitFor(() => readLog().some((e) => e.path.includes("Offline task")));
 
 	await app.browser?.close().catch(() => {});
-	app.process?.kill();
-	await new Promise((r) => setTimeout(r, 2000));
+	if (app.process) await killAndWait(app.process);
 
 	fs.writeFileSync(file, taskFile("done"));
 	const before = readLog().length;
