@@ -1,6 +1,7 @@
 import { TFile, BasesView, QueryController, BasesEntry, setIcon } from "obsidian";
 import { EditTaskModal } from "./edit-modal";
 import DoomdPlugin from "../main";
+import { Frontmatter, asString, entryFrontmatter } from "../frontmatter";
 
 const STATUS_ICONS: Record<string, string> = {
 	inbox: "circle",
@@ -70,9 +71,9 @@ export class TreeView extends BasesView {
 		const allNodes: TreeNode[] = [];
 
 		for (const entry of entries) {
-			const fm = (entry as any).frontmatter ?? {};
+			const fm = entryFrontmatter(entry);
 			const title = this.getTitle(entry, fm);
-			const status = fm.status || "inbox";
+			const status = asString(fm.status) ?? "inbox";
 			const checkboxes = this.getCheckboxes(entry);
 
 			const node: TreeNode = { entry, title, status, children: [], checkboxes };
@@ -84,8 +85,7 @@ export class TreeView extends BasesView {
 		const roots: TreeNode[] = [];
 
 		for (const node of allNodes) {
-			const fm = (node.entry as any).frontmatter ?? {};
-			const parentLink = fm.parent as string | undefined;
+			const parentLink = asString(entryFrontmatter(node.entry).parent);
 
 			if (!parentLink) {
 				roots.push(node);
@@ -116,11 +116,12 @@ export class TreeView extends BasesView {
 		return file?.path ?? null;
 	}
 
-	private getTitle(entry: BasesEntry, fm: any): string {
+	private getTitle(entry: BasesEntry, fm: Frontmatter): string {
 		const cache = this.app.metadataCache.getFileCache(entry.file);
 		const h1 = cache?.headings?.find((h) => h.level === 1);
 		if (h1) return h1.heading;
-		if (fm.title) return fm.title;
+		const fmTitle = asString(fm.title);
+		if (fmTitle) return fmTitle;
 		return entry.file.basename;
 	}
 
@@ -149,7 +150,7 @@ export class TreeView extends BasesView {
 			setIcon(toggle, "chevron-down");
 			toggle.addEventListener("click", (e) => {
 				e.stopPropagation();
-				const childList = li.querySelector(":scope > .doomd-tree-children") as HTMLElement | null;
+				const childList = li.querySelector(":scope > .doomd-tree-children");
 				if (!childList) return;
 				const isExpanded = toggle.hasClass("expanded");
 				toggle.toggleClass("expanded", !isExpanded);
@@ -221,7 +222,7 @@ export class TreeView extends BasesView {
 
 			// We'll read the line from cache position
 			const lineNum = item.position.start.line;
-			this.getLineText(node.entry.file, lineNum).then((text) => {
+			void this.getLineText(node.entry.file, lineNum).then((text) => {
 				// Strip the checkbox marker: "- [ ] " or "- [x] " and any leading whitespace
 				const cleaned = text.replace(/^[\s]*[-*]\s*\[.\]\s*/, "");
 				textEl.setText(cleaned);

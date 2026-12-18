@@ -22,6 +22,14 @@ export default tseslint.config(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		// moment is only a devDependency: tests/mocks/obsidian.ts stands in for the
+		// moment export that Obsidian provides at runtime
+		files: ["package.json"],
+		rules: {
+			"depend/ban-dependencies": ["error", { allowed: ["moment"] }],
+		},
+	},
 	globalIgnores([
 		"node_modules",
 		"dist",

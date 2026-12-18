@@ -1,5 +1,5 @@
 import { Notice, TFile, BasesView, QueryController, BasesEntry, moment } from "obsidian";
-import { Calendar, EventInput, EventDropArg } from "@fullcalendar/core";
+import { Calendar, EventApi, EventInput, EventDropArg } from "@fullcalendar/core";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin, { EventResizeDoneArg } from "@fullcalendar/interaction";
@@ -8,6 +8,13 @@ import DoomdPlugin from "../main";
 import { sanitizeFilename, ensureFolder, CreateTaskModal, generateTaskContent, generateFilename } from "../create";
 import { createDoomdAutocomplete } from "../autocomplete";
 import { EditTaskModal } from "./edit-modal";
+import { Frontmatter, asString, asStringArray, entryFrontmatter } from "../frontmatter";
+
+/** A string stored in an event's extendedProps (FullCalendar types those as any) */
+function eventProp(event: EventApi, key: string): string | null {
+	const props = event.extendedProps as Record<string, unknown>;
+	return asString(props[key]);
+}
 
 const STATUS_COLORS: Record<string, string> = {
 	inbox: "var(--text-muted)",
@@ -136,7 +143,7 @@ export class CalendarView extends BasesView {
 
 			select: (info) => {
 				if (info.jsEvent?.shiftKey) {
-					this.openDailyNote(moment(info.start));
+					void this.openDailyNote(moment(info.start));
 					return;
 				}
 				const allDay = info.allDay;
@@ -180,10 +187,10 @@ export class CalendarView extends BasesView {
 
 			eventClick: (info) => {
 				if (info.event.extendedProps.recurring) {
-					this.handleRecurringClick(info.event);
+					void this.handleRecurringClick(info.event);
 				} else {
-					const filePath = info.event.extendedProps.filePath as string;
-					const file = this.app.vault.getAbstractFileByPath(filePath);
+					const filePath = eventProp(info.event, "filePath");
+					const file = filePath ? this.app.vault.getAbstractFileByPath(filePath) : null;
 					if (file instanceof TFile) {
 						new EditTaskModal(this.app, file, this.plugin.store).open();
 					}
@@ -195,7 +202,8 @@ export class CalendarView extends BasesView {
 					info.revert();
 					return;
 				}
-				this.handleEventMove(info.event.extendedProps.filePath, info.event);
+				const filePath = eventProp(info.event, "filePath");
+				if (filePath) void this.handleEventMove(filePath, info.event);
 			},
 
 			eventResize: (info: EventResizeDoneArg) => {
@@ -203,15 +211,16 @@ export class CalendarView extends BasesView {
 					info.revert();
 					return;
 				}
-				this.handleEventMove(info.event.extendedProps.filePath, info.event);
+				const filePath = eventProp(info.event, "filePath");
+				if (filePath) void this.handleEventMove(filePath, info.event);
 			},
 
 			eventDidMount: (info) => {
 				if (!info.event.extendedProps.recurring) return;
 				const eventDate = moment(info.event.start).format("YYYY-MM-DD");
-				const key = `${eventDate}:${info.event.extendedProps.sourceFilePath}`;
+				const key = `${eventDate}:${eventProp(info.event, "sourceFilePath")}`;
 				if (this.materializedDates.has(key)) {
-					info.el.style.display = "none";
+					info.el.hide();
 				}
 			},
 		});
@@ -226,35 +235,39 @@ export class CalendarView extends BasesView {
 		// First pass: collect materialized dates for dedup
 		this.materializedDates.clear();
 		for (const entry of entries) {
-			const fm = (entry as any).frontmatter ?? {};
-			if (fm.recurrence) continue; // Skip templates in this pass
-			const start = fm.start || fm.due || null;
+			const fm = entryFrontmatter(entry);
+			if (asString(fm.recurrence)) continue; // Skip templates in this pass
+			const start = asString(fm.start) ?? asString(fm.due);
 			if (!start) continue;
 			// If this task was spawned from a recurring template, track its date
-			if (fm.recurrence_source) {
+			const source = asString(fm.recurrence_source);
+			if (source) {
 				const dateKey = moment(start).format("YYYY-MM-DD");
-				this.materializedDates.add(`${dateKey}:${fm.recurrence_source}`);
+				this.materializedDates.add(`${dateKey}:${source}`);
 			}
 		}
 
 		// Second pass: build events
 		for (const entry of entries) {
-			const fm = (entry as any).frontmatter ?? {};
+			const fm = entryFrontmatter(entry);
 			const title = this.getTitle(entry, fm);
-			const status = fm.status || "inbox";
+			const status = asString(fm.status) ?? "inbox";
 			const color = STATUS_COLORS[status] ?? STATUS_COLORS.inbox;
+			const recurrence = asString(fm.recurrence);
+			const startStr = asString(fm.start);
+			const endStr = asString(fm.end);
 
-			if (fm.recurrence) {
+			if (recurrence) {
 				// Recurring template → virtual occurrences via rrule
-				const anchorField = fm.recurrence_anchor || "start";
-				const anchor = fm[anchorField] || fm.start || fm.due || null;
+				const anchorField = asString(fm.recurrence_anchor) ?? "start";
+				const anchor = asString(fm[anchorField]) ?? startStr ?? asString(fm.due);
 				if (!anchor) continue;
 
 				const isAllDay = !anchor.includes("T");
 
 				const event: EventInput = {
 					title: `↻ ${title}`,
-					rrule: toRRuleString(fm.recurrence, anchor),
+					rrule: toRRuleString(recurrence, anchor),
 					allDay: isAllDay,
 					color,
 					editable: false,
@@ -265,15 +278,15 @@ export class CalendarView extends BasesView {
 					},
 				};
 
-				if (fm.end && fm.start) {
-					const dur = computeDuration(fm.start, fm.end);
+				if (endStr && startStr) {
+					const dur = computeDuration(startStr, endStr);
 					if (dur) event.duration = dur;
 				}
 
 				events.push(event);
 			} else {
 				// Regular task
-				const start = fm.start || fm.due || null;
+				const start = startStr ?? asString(fm.due);
 				if (!start) continue;
 
 				const isAllDay = !start.includes("T");
@@ -285,12 +298,12 @@ export class CalendarView extends BasesView {
 					extendedProps: { filePath: entry.file.path },
 				};
 
-				if (fm.end) {
+				if (endStr) {
 					// FullCalendar treats all-day end as exclusive; stored end is inclusive
-					if (isAllDay && !fm.end.includes("T")) {
-						event.end = moment(fm.end).add(1, "day").format("YYYY-MM-DD");
+					if (isAllDay && !endStr.includes("T")) {
+						event.end = moment(endStr).add(1, "day").format("YYYY-MM-DD");
 					} else {
-						event.end = fm.end;
+						event.end = endStr;
 					}
 				}
 
@@ -301,18 +314,20 @@ export class CalendarView extends BasesView {
 		return events;
 	}
 
-	private getTitle(entry: BasesEntry, fm: any): string {
+	private getTitle(entry: BasesEntry, fm: Frontmatter): string {
 		const cache = this.app.metadataCache.getFileCache(entry.file);
 		const h1 = cache?.headings?.find((h) => h.level === 1);
 		if (h1) return h1.heading;
-		if (fm.title) return fm.title;
+		const fmTitle = asString(fm.title);
+		if (fmTitle) return fmTitle;
 		return entry.file.basename;
 	}
 
-	private async handleRecurringClick(event: any): Promise<void> {
-		const sourceFilePath = event.extendedProps.sourceFilePath as string;
-		const sourceTitle = event.extendedProps.sourceTitle as string;
-		const clickedDate = moment(event.start as Date);
+	private async handleRecurringClick(event: EventApi): Promise<void> {
+		const sourceFilePath = eventProp(event, "sourceFilePath");
+		const sourceTitle = eventProp(event, "sourceTitle");
+		if (!sourceFilePath || !sourceTitle || !event.start) return;
+		const clickedDate = moment(event.start);
 		const dateStr = clickedDate.format("YYYY-MM-DD");
 
 		// Check if the source template itself is on this date
@@ -320,9 +335,10 @@ export class CalendarView extends BasesView {
 		if (!(sourceFile instanceof TFile)) return;
 
 		const sourceCache = this.app.metadataCache.getFileCache(sourceFile);
-		const sourceFmCheck = sourceCache?.frontmatter ?? {};
-		const sourceAnchor = sourceFmCheck.recurrence_anchor || "start";
-		const sourceDate = sourceFmCheck[sourceAnchor] || sourceFmCheck.start || sourceFmCheck.due || null;
+		const sourceFmCheck: Frontmatter = sourceCache?.frontmatter ?? {};
+		const sourceAnchor = asString(sourceFmCheck.recurrence_anchor) ?? "start";
+		const sourceDate =
+			asString(sourceFmCheck[sourceAnchor]) ?? asString(sourceFmCheck.start) ?? asString(sourceFmCheck.due);
 		if (sourceDate && moment(sourceDate).format("YYYY-MM-DD") === dateStr) {
 			new EditTaskModal(this.app, sourceFile, this.plugin.store).open();
 			return;
@@ -347,11 +363,11 @@ export class CalendarView extends BasesView {
 		// Build new task content
 		const now = moment().format("YYYY-MM-DDTHH:mm:ssZ");
 		const newLines = ["---"];
-		newLines.push(`status: ${sourceFm.status || "inbox"}`);
-		newLines.push(`priority: ${sourceFm.priority || "normal"}`);
+		newLines.push(`status: ${asString(sourceFm.status) ?? "inbox"}`);
+		newLines.push(`priority: ${asString(sourceFm.priority) ?? "normal"}`);
 
 		// Projects
-		const projects = Array.isArray(sourceFm.projects) ? sourceFm.projects : [];
+		const projects = asStringArray(sourceFm.projects);
 		if (projects.length > 0) {
 			newLines.push("projects:");
 			for (const p of projects) {
@@ -362,11 +378,11 @@ export class CalendarView extends BasesView {
 		}
 
 		// Date — use the clicked occurrence date, preserving time-of-day from the template
-		const anchorField = sourceFm.recurrence_anchor || "start";
-		const templateStart: string | undefined = sourceFm.start;
-		const templateEnd: string | undefined = sourceFm.end;
-		const startTimeMatch = typeof templateStart === "string" ? templateStart.match(/T\d{2}:\d{2}[^\s]*/) : null;
-		const endTimeMatch = typeof templateEnd === "string" ? templateEnd.match(/T\d{2}:\d{2}[^\s]*/) : null;
+		const anchorField = asString(sourceFm.recurrence_anchor) ?? "start";
+		const templateStart = asString(sourceFm.start);
+		const templateEnd = asString(sourceFm.end);
+		const startTimeMatch = templateStart ? templateStart.match(/T\d{2}:\d{2}[^\s]*/) : null;
+		const endTimeMatch = templateEnd ? templateEnd.match(/T\d{2}:\d{2}[^\s]*/) : null;
 		const startValue = startTimeMatch ? `${dateStr}${startTimeMatch[0]}` : dateStr;
 		const endValue = endTimeMatch ? `${dateStr}${endTimeMatch[0]}` : "";
 
@@ -384,7 +400,7 @@ export class CalendarView extends BasesView {
 		newLines.push(`recurrence_source: ${sourceFilePath}`);
 
 		// Tags
-		const tags = Array.isArray(sourceFm.tags) ? sourceFm.tags : [];
+		const tags = asStringArray(sourceFm.tags);
 		if (tags.length > 0) {
 			newLines.push("tags:");
 			for (const t of tags) {
@@ -419,9 +435,9 @@ export class CalendarView extends BasesView {
 	private findMaterializedFile(sourceFilePath: string, dateStr: string): TFile | null {
 		const entries = this.data?.data ?? [];
 		for (const entry of entries) {
-			const fm = (entry as any).frontmatter ?? {};
+			const fm = entryFrontmatter(entry);
 			if (fm.recurrence_source !== sourceFilePath) continue;
-			const start = fm.start || fm.scheduled || fm.due || null;
+			const start = asString(fm.start) ?? asString(fm.scheduled) ?? asString(fm.due);
 			if (start && moment(start).format("YYYY-MM-DD") === dateStr) {
 				return entry.file;
 			}
@@ -430,8 +446,13 @@ export class CalendarView extends BasesView {
 	}
 
 	private getDailyNotesConfig(): { folder: string; format: string } {
-		const dailyNotes = (this.app as any).internalPlugins?.getPluginById?.("daily-notes");
-		const options = dailyNotes?.instance?.options ?? {};
+		// Internal API, not in the public typings
+		const internal = (this.app as unknown as {
+			internalPlugins?: {
+				getPluginById?: (id: string) => { instance?: { options?: { folder?: string; format?: string } } } | undefined;
+			};
+		}).internalPlugins;
+		const options = internal?.getPluginById?.("daily-notes")?.instance?.options ?? {};
 		return {
 			folder: options.folder || "",
 			format: options.format || "YYYY-MM-DD",
@@ -463,15 +484,15 @@ export class CalendarView extends BasesView {
 		}
 	}
 
-	private async handleEventMove(filePath: string, event: any): Promise<void> {
+	private async handleEventMove(filePath: string, event: EventApi): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) return;
 
-		const newStart = event.start as Date | null;
-		const newEnd = event.end as Date | null;
-		const allDay = event.allDay as boolean;
+		const newStart = event.start;
+		const newEnd = event.end;
+		const allDay = event.allDay;
 
-		await this.app.fileManager.processFrontMatter(file, (fm) => {
+		await this.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
 			if (newStart) {
 				fm.start = allDay
 					? moment(newStart).format("YYYY-MM-DD")

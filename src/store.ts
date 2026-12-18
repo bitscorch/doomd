@@ -91,9 +91,9 @@ export class TaskStore {
 		const contexts = new Set<string>();
 		for (const task of this.tasks.values()) {
 			const fm = this.app.metadataCache.getCache(task.filePath)?.frontmatter;
-			const taskContexts = fm?.contexts;
+			const taskContexts: unknown = fm?.contexts;
 			if (Array.isArray(taskContexts)) {
-				taskContexts.forEach((c: string) => contexts.add(c));
+				for (const c of taskContexts) contexts.add(String(c));
 			}
 		}
 		return Array.from(contexts);
@@ -103,7 +103,7 @@ export class TaskStore {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) return;
 
-		await this.app.fileManager.processFrontMatter(file, (fm) => {
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 			fm[field] = value;
 			fm.dateModified = new Date().toISOString();
 		});

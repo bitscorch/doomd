@@ -40,7 +40,7 @@ export function renderTaskCard(
 		if (onClick) {
 			onClick(file);
 		} else {
-			app.workspace.getLeaf(false).openFile(file);
+			void app.workspace.getLeaf(false).openFile(file);
 		}
 	});
 
@@ -53,7 +53,7 @@ function renderTextWithLinks(container: HTMLElement, text: string, app: App): vo
 
 	LINK_REGEX.lastIndex = 0;
 	while ((match = LINK_REGEX.exec(text)) !== null) {
-		const [full, path, alias] = match;
+		const [, path, alias] = match;
 		const start = match.index;
 
 		// Text before the link
@@ -74,7 +74,7 @@ function renderTextWithLinks(container: HTMLElement, text: string, app: App): vo
 			e.stopPropagation();
 			const resolved = app.metadataCache.getFirstLinkpathDest(path!, "");
 			if (resolved) {
-				app.workspace.getLeaf(e.ctrlKey || e.metaKey).openFile(resolved);
+				void app.workspace.getLeaf(e.ctrlKey || e.metaKey).openFile(resolved);
 			}
 		});
 
@@ -90,7 +90,7 @@ function renderTextWithLinks(container: HTMLElement, text: string, app: App): vo
 			});
 		});
 
-		lastIndex = start + full!.length;
+		lastIndex = start + match[0].length;
 	}
 
 	// Remaining text

@@ -34,7 +34,7 @@ export default class DoomdPlugin extends Plugin {
 		// Load tasks when layout is ready
 		this.app.workspace.onLayoutReady(() => {
 			this.store.loadAll();
-			console.log(`[doomd] Loaded ${this.store.getAll().length} tasks`);
+			console.debug(`[doomd] Loaded ${this.store.getAll().length} tasks`);
 			this.reconcileStatusLog();
 		});
 
@@ -146,7 +146,7 @@ export default class DoomdPlugin extends Plugin {
 				const summary = tasks
 					.map((t) => `[${t.status}] ${t.title}`)
 					.join("\n");
-				console.log(`[doomd] Tasks:\n${summary}`);
+				console.debug(`[doomd] Tasks:\n${summary}`);
 				new Notice(`Found ${tasks.length} tasks. Check console for details.`);
 			},
 		});

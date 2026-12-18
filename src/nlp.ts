@@ -21,32 +21,32 @@ export function parseTaskInput(input: string): ParsedTask {
 	let title = input;
 
 	// Extract +[[project]] or +project (only when preceded by whitespace or at start)
-	const projectWikiRegex = /(?<=\s|^)\+\[\[([^\]]+)\]\]/g;
+	const projectWikiRegex = /(^|\s)\+\[\[([^\]]+)\]\]/g;
 	let match: RegExpExecArray | null;
 	while ((match = projectWikiRegex.exec(input)) !== null) {
-		projects.push(`[[${match[1]}]]`);
+		projects.push(`[[${match[2]}]]`);
 	}
-	title = title.replace(projectWikiRegex, "");
+	title = title.replace(projectWikiRegex, "$1");
 
-	const projectPlainRegex = /(?<=\s|^)\+(\S+)/g;
+	const projectPlainRegex = /(^|\s)\+(\S+)/g;
 	while ((match = projectPlainRegex.exec(title)) !== null) {
-		projects.push(match[1]!);
+		projects.push(match[2]!);
 	}
-	title = title.replace(projectPlainRegex, "");
+	title = title.replace(projectPlainRegex, "$1");
 
 	// Extract #tag (only when preceded by whitespace or at start)
-	const tagRegex = /(?<=\s|^)#(\S+)/g;
+	const tagRegex = /(^|\s)#(\S+)/g;
 	while ((match = tagRegex.exec(title)) !== null) {
-		tags.push(match[1]!);
+		tags.push(match[2]!);
 	}
-	title = title.replace(tagRegex, "");
+	title = title.replace(tagRegex, "$1");
 
 	// Extract @context (only when preceded by whitespace or at start)
-	const contextRegex = /(?<=\s|^)@(\S+)/g;
+	const contextRegex = /(^|\s)@(\S+)/g;
 	while ((match = contextRegex.exec(title)) !== null) {
-		contexts.push(match[1]!);
+		contexts.push(match[2]!);
 	}
-	title = title.replace(contextRegex, "");
+	title = title.replace(contextRegex, "$1");
 
 	// Parse date/time with chrono-node
 	let start: string | null = null;

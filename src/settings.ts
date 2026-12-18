@@ -50,6 +50,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 			.setDesc("Folder where task files are stored")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("task")
 					.setValue(this.plugin.settings.tasksFolder)
 					.onChange(async (value) => {
@@ -63,6 +64,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 			.setDesc("Folder to suggest projects from when using + trigger")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("proj")
 					.setValue(this.plugin.settings.projectsFolder)
 					.onChange(async (value) => {
@@ -86,9 +88,10 @@ export class DoomdSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Default status")
-			.setDesc("Default status for new tasks (e.g. inbox, next, active)")
+			.setDesc("Status given to new tasks, such as inbox, next or active")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("inbox")
 					.setValue(this.plugin.settings.taskDefaults.status)
 					.onChange(async (value) => {
@@ -102,6 +105,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 			.setDesc("Comma-separated contexts to add to every new task")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("work,shop,pc")
 					.setValue(this.plugin.settings.taskDefaults.contexts)
 					.onChange(async (value) => {
@@ -115,6 +119,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 			.setDesc("Comma-separated tags to add to every new task")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("work,daily")
 					.setValue(this.plugin.settings.taskDefaults.tags)
 					.onChange(async (value) => {
@@ -128,6 +133,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 			.setDesc("Comma-separated projects to add to every new task")
 			.addText((text) =>
 				text
+					// eslint-disable-next-line obsidianmd/ui/sentence-case -- example value, not prose
 					.setPlaceholder("[[Euromonitor]]")
 					.setValue(this.plugin.settings.taskDefaults.projects)
 					.onChange(async (value) => {

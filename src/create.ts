@@ -19,9 +19,9 @@ export interface TaskFormData {
 
 export class CreateTaskModal extends Modal {
 	private editor: EmbeddableEditor | null = null;
-	private onSubmit: (data: TaskFormData, action: AfterCreateAction) => void;
+	private onSubmit: (data: TaskFormData, action: AfterCreateAction) => void | Promise<void>;
 	private defaultAction: AfterCreateAction;
-	private onActionChange: (action: AfterCreateAction) => void;
+	private onActionChange: (action: AfterCreateAction) => void | Promise<void>;
 	private extensions: Extension[];
 
 	// UI elements
@@ -57,8 +57,8 @@ export class CreateTaskModal extends Modal {
 		extensions: Extension[],
 		store: TaskStore,
 		defaultAction: AfterCreateAction,
-		onActionChange: (action: AfterCreateAction) => void,
-		onSubmit: (data: TaskFormData, action: AfterCreateAction) => void,
+		onActionChange: (action: AfterCreateAction) => void | Promise<void>,
+		onSubmit: (data: TaskFormData, action: AfterCreateAction) => void | Promise<void>,
 		initialStart?: string | null,
 		initialEnd?: string | null,
 	) {
@@ -128,7 +128,7 @@ export class CreateTaskModal extends Modal {
 					if (action === this.defaultAction) item.setIcon("check");
 					item.onClick(() => {
 						this.defaultAction = action;
-						this.onActionChange(action);
+						void this.onActionChange(action);
 						saveBtn.setText(this.getSaveLabel(action));
 						this.submit(action);
 					});
@@ -459,7 +459,7 @@ export class CreateTaskModal extends Modal {
 		const description = lines.slice(1).join("\n").trim();
 
 		const parsed = parseTaskInput(firstLine);
-		this.onSubmit({
+		void this.onSubmit({
 			parsed,
 			raw: firstLine,
 			description,

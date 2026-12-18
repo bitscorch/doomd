@@ -1,6 +1,7 @@
 import { App, Modal, Notice, TFile, moment, setIcon } from "obsidian";
 import { TaskStore } from "../store";
 import { TaskSuggest } from "../suggest";
+import { Frontmatter, asString, asStringArray } from "../frontmatter";
 
 const STATUSES = ["inbox", "next", "active", "waiting", "someday", "done", "cancelled", "event", "meeting"];
 const PRIORITIES = ["low", "normal", "high", "urgent"];
@@ -20,30 +21,30 @@ export class EditTaskModal extends Modal {
 		contentEl.addClass("doomd-edit-modal");
 
 		const cache = this.app.metadataCache.getFileCache(this.file);
-		const fm = cache?.frontmatter ?? {};
+		const fm: Frontmatter = cache?.frontmatter ?? {};
 
 		// Title
 		const h1 = cache?.headings?.find((h) => h.level === 1);
-		const title = h1?.heading ?? fm.title ?? this.file.basename;
+		const title = h1?.heading ?? asString(fm.title) ?? this.file.basename;
 		contentEl.createEl("h3", { text: title });
 
 		// Fields
 		const fieldsEl = contentEl.createDiv({ cls: "doomd-edit-fields" });
 
 		// Status
-		this.addDropdownField(fieldsEl, "Status", STATUSES, fm.status || "inbox", (val) => {
+		this.addDropdownField(fieldsEl, "Status", STATUSES, asString(fm.status) ?? "inbox", (val) => {
 			this.updateFrontmatter("status", val);
 		});
 
 		// Priority
-		this.addDropdownField(fieldsEl, "Priority", PRIORITIES, fm.priority || "normal", (val) => {
+		this.addDropdownField(fieldsEl, "Priority", PRIORITIES, asString(fm.priority) ?? "normal", (val) => {
 			this.updateFrontmatter("priority", val);
 		});
 
 		// Start date + time
-		const startVal = fm.start || "";
+		const startVal = asString(fm.start) ?? "";
 		const startDate = startVal ? moment(startVal).format("YYYY-MM-DD") : "";
-		const startTime = startVal?.includes("T") ? moment(startVal).format("HH:mm") : "";
+		const startTime = startVal.includes("T") ? moment(startVal).format("HH:mm") : "";
 
 		const startRow = fieldsEl.createDiv({ cls: "doomd-datetime-row" });
 		startRow.createEl("span", { text: "Start", cls: "doomd-field-label" });
@@ -72,9 +73,9 @@ export class EditTaskModal extends Modal {
 		startTimeInput.addEventListener("change", updateStart);
 
 		// End date + time
-		const endVal = fm.end || "";
+		const endVal = asString(fm.end) ?? "";
 		const endDate = endVal ? moment(endVal).format("YYYY-MM-DD") : "";
-		const endTime = endVal?.includes("T") ? moment(endVal).format("HH:mm") : "";
+		const endTime = endVal.includes("T") ? moment(endVal).format("HH:mm") : "";
 
 		const endRow = fieldsEl.createDiv({ cls: "doomd-datetime-row" });
 		endRow.createEl("span", { text: "End", cls: "doomd-field-label" });
@@ -111,7 +112,7 @@ export class EditTaskModal extends Modal {
 			type: "text",
 			placeholder: "Search for parent task...",
 		});
-		parentInput.value = fm.parent || "";
+		parentInput.value = asString(fm.parent) ?? "";
 		new TaskSuggest(this.app, parentInput, this.store, (val) => {
 			this.updateFrontmatter("parent", val || null);
 		});
@@ -123,7 +124,7 @@ export class EditTaskModal extends Modal {
 			type: "text",
 			placeholder: '[[Project1]], [[Project2]]',
 		});
-		const projects = Array.isArray(fm.projects) ? fm.projects : [];
+		const projects = asStringArray(fm.projects);
 		projInput.value = projects.join(", ");
 		projInput.addEventListener("change", () => {
 			const val = projInput.value
@@ -140,7 +141,7 @@ export class EditTaskModal extends Modal {
 			type: "text",
 			placeholder: "tag1, tag2",
 		});
-		const tags = Array.isArray(fm.tags) ? fm.tags : [];
+		const tags = asStringArray(fm.tags);
 		tagsInput.value = tags.join(", ");
 		tagsInput.addEventListener("change", () => {
 			const val = tagsInput.value
@@ -179,7 +180,7 @@ export class EditTaskModal extends Modal {
 		goToBtn.appendText(" Go to note");
 		goToBtn.addEventListener("click", () => {
 			this.close();
-			this.app.workspace.getLeaf("tab").openFile(this.file);
+			void this.app.workspace.getLeaf("tab").openFile(this.file);
 		});
 
 		buttonBar.createEl("button", { text: "Done" }).addEventListener("click", () => this.close());
@@ -220,10 +221,12 @@ export class EditTaskModal extends Modal {
 		select.addEventListener("change", () => onChange(select.value));
 	}
 
-	private async updateFrontmatter(field: string, value: any): Promise<void> {
-		await this.app.fileManager.processFrontMatter(this.file, (fm) => {
-			fm[field] = value;
-		});
+	private updateFrontmatter(field: string, value: unknown): void {
+		this.app.fileManager
+			.processFrontMatter(this.file, (fm: Frontmatter) => {
+				fm[field] = value;
+			})
+			.catch((err) => console.error("[doomd] Could not update frontmatter", err));
 	}
 }
 
@@ -246,9 +249,8 @@ class ConfirmModal extends Modal {
 		buttonBar.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
 
 		const confirmBtn = buttonBar.createEl("button", { text: "Delete", cls: "mod-warning" });
-		confirmBtn.addEventListener("click", async () => {
-			await this.onConfirm();
-			this.close();
+		confirmBtn.addEventListener("click", () => {
+			void Promise.resolve(this.onConfirm()).then(() => this.close());
 		});
 	}
 

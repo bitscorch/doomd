@@ -1,7 +1,8 @@
-import { App, TFile, BasesView, QueryController, BasesEntry } from "obsidian";
+import { TFile, BasesView, QueryController, BasesEntry } from "obsidian";
 import { renderTaskCard } from "./card";
 import { EditTaskModal } from "./edit-modal";
 import DoomdPlugin from "../main";
+import { Frontmatter, asString, asStringArray, entryFrontmatter } from "../frontmatter";
 
 const STATUS_ORDER = ["inbox", "next", "active", "done", "waiting", "someday"];
 const KANBAN_HIDDEN = new Set(["event", "meeting", "cancelled"]);
@@ -40,12 +41,12 @@ export class KanbanView extends BasesView {
 
 		for (const entry of entries) {
 			// Read directly from frontmatter on the entry object
-			const fm = (entry as any).frontmatter ?? {};
-			const status = fm.status || "inbox";
+			const fm = entryFrontmatter(entry);
+			const status = asString(fm.status) ?? "inbox";
 			if (KANBAN_HIDDEN.has(status)) continue;
 
-			const start = fm.start || fm.due || null;
-			const projects = Array.isArray(fm.projects) ? fm.projects : [];
+			const start = asString(fm.start) ?? asString(fm.due);
+			const projects = asStringArray(fm.projects);
 
 			// Get title from H1 or frontmatter or filename
 			const title = this.getTitle(entry, fm);
@@ -84,12 +85,12 @@ export class KanbanView extends BasesView {
 				}
 			});
 
-			tasksEl.addEventListener("drop", async (e) => {
+			tasksEl.addEventListener("drop", (e) => {
 				e.preventDefault();
 				tasksEl.removeClass("drag-over");
 
 				if (this.draggedPath) {
-					await this.updateTaskStatus(this.draggedPath, status);
+					void this.updateTaskStatus(this.draggedPath, status);
 					this.draggedPath = null;
 				}
 			});
@@ -128,14 +129,15 @@ export class KanbanView extends BasesView {
 		}
 	}
 
-	private getTitle(entry: BasesEntry, fm: any): string {
+	private getTitle(entry: BasesEntry, fm: Frontmatter): string {
 		// Try H1 from metadata cache
 		const cache = this.app.metadataCache.getFileCache(entry.file);
 		const h1 = cache?.headings?.find((h) => h.level === 1);
 		if (h1) return h1.heading;
 
 		// Fall back to frontmatter title
-		if (fm.title) return fm.title;
+		const fmTitle = asString(fm.title);
+		if (fmTitle) return fmTitle;
 
 		// Fall back to filename
 		return entry.file.basename;
@@ -145,7 +147,7 @@ export class KanbanView extends BasesView {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) return;
 
-		await this.app.fileManager.processFrontMatter(file, (fm) => {
+		await this.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
 			fm.status = newStatus;
 		});
 	}
