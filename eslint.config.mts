@@ -30,5 +30,14 @@ export default tseslint.config(
 		"version-bump.mjs",
 		"versions.json",
 		"main.js",
+		// generated or unpacked, not our code
+		".obsidian-unpacked",
+		".obsidian-config-e2e",
+		"e2e-vault",
+		"test-results",
+		// not part of tsconfig.json, so the type-aware rules cannot parse them
+		"tests",
+		"playwright.config.ts",
+		"vitest.config.ts",
 	]),
 );

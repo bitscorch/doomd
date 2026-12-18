@@ -95,7 +95,7 @@ export default class DoomdPlugin extends Plugin {
 				}
 				if (wasTask && isTask) this.appendEvents([this.statusLog.rename(oldPath, file.path)]);
 				else if (wasTask) this.appendEvents([this.statusLog.forget(oldPath)]);
-				else if (isTask) this.trackStatus(file as TFile);
+				else if (isTask) this.trackStatus(file);
 			})
 		);
 

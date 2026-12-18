@@ -73,7 +73,7 @@ export class DoomdSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Status log file")
-			.setDesc("Append-only history of task status changes (JSONL). Changes take effect after reloading the plugin.")
+			.setDesc("Append-only history of task status changes, one JSON object per line. Takes effect after reloading the plugin.")
 			.addText((text) =>
 				text
 					.setPlaceholder(".doomd/status-log.jsonl")
